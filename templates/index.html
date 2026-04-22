@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MediPredict AI — Disease Prediction</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    /* ─── RESET & BASE ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --card:      #1c2230;
+      --border:    #30363d;
+      --accent:    #4f8ef7;
+      --accent2:   #7c5cbf;
+      --green:     #3fb950;
+      --yellow:    #d29922;
+      --red:       #f85149;
+      --text:      #e6edf3;
+      --muted:     #8b949e;
+      --radius:    14px;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── ANIMATED BG ─── */
+    .bg-orb {
+      position: fixed; border-radius: 50%;
+      filter: blur(100px); opacity: 0.12; pointer-events: none; z-index: 0;
+      animation: float 12s ease-in-out infinite;
+    }
+    .bg-orb-1 { width: 500px; height: 500px; background: #4f8ef7; top: -150px; left: -150px; }
+    .bg-orb-2 { width: 400px; height: 400px; background: #7c5cbf; bottom: -100px; right: -100px; animation-delay: -6s; }
+    @keyframes float {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-30px) scale(1.05); }
+    }
+
+    /* ─── LAYOUT ─── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 1; }
+
+    /* ─── HEADER ─── */
+    header {
+      padding: 24px 0 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(13,17,23,0.8);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .logo h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.3px; }
+    .logo span { color: var(--accent); }
+    .badge {
+      padding: 4px 12px; border-radius: 20px; font-size: 0.72rem; font-weight: 600;
+      background: rgba(79,142,247,0.12); border: 1px solid rgba(79,142,247,0.3);
+      color: var(--accent);
+    }
+
+    /* ─── HERO ─── */
+    .hero { text-align: center; padding: 60px 0 40px; }
+    .hero h2 { font-size: 2.6rem; font-weight: 800; letter-spacing: -1px; line-height: 1.2; }
+    .hero h2 span {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p { color: var(--muted); margin-top: 14px; font-size: 1.05rem; max-width: 580px; margin-left: auto; margin-right: auto; }
+
+    /* ─── MODEL ACCURACY CARDS ─── */
+    .accuracy-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 36px 0;
+    }
+    .acc-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 16px; text-align: center;
+      transition: all 0.25s; cursor: default;
+    }
+    .acc-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .acc-card.main { border-color: var(--accent); background: rgba(79,142,247,0.07); }
+    .acc-card .model-name { font-size: 0.78rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; }
+    .acc-card .model-acc { font-size: 2rem; font-weight: 800; color: var(--text); margin: 6px 0; }
+    .acc-card.main .model-acc { color: var(--accent); }
+    .acc-card .star-badge { font-size: 0.72rem; color: var(--accent); font-weight: 600; }
+    .acc-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 10px; overflow: hidden; }
+    .acc-bar-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 1.2s ease; }
+
+    /* ─── MAIN CARD ─── */
+    .main-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 36px; margin-bottom: 40px;
+    }
+    .section-title {
+      font-size: 1.05rem; font-weight: 700; margin-bottom: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title .icon { font-size: 1.2rem; }
+
+    /* ─── MODEL SELECTOR ─── */
+    .model-selector { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
+    .model-btn {
+      padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.85rem;
+      font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: inherit;
+    }
+    .model-btn:hover { border-color: var(--accent); color: var(--text); }
+    .model-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent; color: #fff; font-weight: 600;
+    }
+
+    /* ─── SYMPTOM SEARCH ─── */
+    .search-wrapper { position: relative; margin-bottom: 16px; }
+    .search-wrapper .search-icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 1rem; pointer-events: none;
+    }
+    #symptomSearch {
+      width: 100%; padding: 13px 14px 13px 42px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text); font-size: 0.95rem;
+      font-family: inherit; outline: none; transition: border-color 0.2s;
+    }
+    #symptomSearch:focus { border-color: var(--accent); }
+    #symptomSearch::placeholder { color: var(--muted); }
+
+    /* ─── SYMPTOM GRID ─── */
+    .symptom-grid-wrapper {
+      max-height: 300px; overflow-y: auto; border-radius: 10px;
+      border: 1px solid var(--border); padding: 14px;
+      background: var(--card);
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+    }
+    .symptom-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px;
+    }
+    .symptom-chip {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 8px; cursor: pointer;
+      border: 1px solid transparent; transition: all 0.15s;
+      font-size: 0.83rem; font-weight: 500; user-select: none;
+      background: rgba(255,255,255,0.03);
+    }
+    .symptom-chip:hover { background: rgba(79,142,247,0.08); border-color: rgba(79,142,247,0.2); color: var(--accent); }
+    .symptom-chip.selected {
+      background: rgba(79,142,247,0.15); border-color: var(--accent);
+      color: var(--accent);
+    }
+    .symptom-chip .chip-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; transition: background 0.15s;
+    }
+    .symptom-chip.selected .chip-dot { background: var(--accent); }
+    .symptom-chip.hidden { display: none; }
+
+    /* ─── SELECTED TAGS ─── */
+    .selected-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; min-height: 36px; }
+    .tag {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 20px;
+      background: rgba(79,142,247,0.15); border: 1px solid rgba(79,142,247,0.3);
+      color: var(--accent); font-size: 0.8rem; font-weight: 500;
+    }
+    .tag .remove { cursor: pointer; opacity: 0.6; font-size: 0.9rem; }
+    .tag .remove:hover { opacity: 1; }
+    .selected-count { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+
+    /* ─── PREDICT BUTTON ─── */
+    .predict-btn {
+      width: 100%; padding: 16px; margin-top: 24px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: 12px; color: #fff;
+      font-size: 1.05rem; font-weight: 700; cursor: pointer;
+      font-family: inherit; letter-spacing: 0.3px;
+      transition: all 0.25s; position: relative; overflow: hidden;
+    }
+    .predict-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(79,142,247,0.35); }
+    .predict-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .predict-btn .spinner {
+      display: inline-block; width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff;
+      border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── RESULTS ─── */
+    #results { margin-top: 32px; }
+    .result-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px; animation: slideUp 0.4s ease;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .risk-badge {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 10px 20px; border-radius: 12px; font-size: 1.1rem;
+      font-weight: 700; margin-bottom: 24px;
+    }
+    .risk-badge.HIGH { background: rgba(248,81,73,0.12); border: 1px solid rgba(248,81,73,0.3); color: var(--red); }
+    .risk-badge.MEDIUM { background: rgba(210,153,34,0.12); border: 1px solid rgba(210,153,34,0.3); color: var(--yellow); }
+    .risk-badge.LOW { background: rgba(63,185,80,0.12); border: 1px solid rgba(63,185,80,0.3); color: var(--green); }
+
+    .conditions-title { font-size: 0.85rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 14px; }
+
+    .condition-row {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; border-radius: 10px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      margin-bottom: 10px; transition: all 0.2s;
+    }
+    .condition-row:hover { border-color: var(--accent); }
+    .condition-rank {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+    }
+    .condition-name { flex: 1; font-weight: 600; font-size: 0.95rem; }
+    .condition-pct { font-size: 0.9rem; font-weight: 700; color: var(--accent); }
+    .condition-bar-wrap { width: 100px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .condition-bar { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.8s ease; }
+
+    .advice-box {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px 20px; border-radius: 12px; margin-top: 20px;
+      font-weight: 600; font-size: 0.95rem;
+    }
+    .advice-box.HIGH { background: rgba(248,81,73,0.08); border: 1px solid rgba(248,81,73,0.2); color: var(--red); }
+    .advice-box.MEDIUM { background: rgba(210,153,34,0.08); border: 1px solid rgba(210,153,34,0.2); color: var(--yellow); }
+    .advice-box.LOW { background: rgba(63,185,80,0.08); border: 1px solid rgba(63,185,80,0.2); color: var(--green); }
+
+    .matched-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+    .matched-pill {
+      padding: 3px 10px; border-radius: 20px; font-size: 0.75rem;
+      background: rgba(124,92,191,0.12); border: 1px solid rgba(124,92,191,0.2); color: #a78bfa;
+    }
+
+    /* ─── ERROR ─── */
+    .error-box {
+      padding: 16px; border-radius: 10px; color: var(--red);
+      background: rgba(248,81,73,0.08); border: 1px solid rgba(248,81,73,0.2);
+      font-size: 0.9rem; font-weight: 500;
+    }
+
+    /* ─── DISCLAIMER ─── */
+    .disclaimer {
+      text-align: center; padding: 24px 0;
+      color: var(--muted); font-size: 0.78rem; border-top: 1px solid var(--border); margin-top: 40px;
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 700px) {
+      .accuracy-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero h2 { font-size: 1.8rem; }
+      .symptom-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🩺</div>
+        <h1>Medi<span>Predict</span> AI</h1>
+      </div>
+      <span class="badge">FDA Disclaimer: Educational Only</span>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<div class="container">
+  <div class="hero">
+    <h2>AI-Powered <span>Disease Prediction</span><br/>from Symptoms</h2>
+    <p>Select your symptoms and get instant predictions powered by XGBoost, trained on 246,945 clinical records across 773 diseases.</p>
+  </div>
+
+  <!-- ACCURACY CARDS -->
+  <div class="accuracy-grid">
+    <div class="acc-card">
+      <div class="model-name">KNN</div>
+      <div class="model-acc" id="acc-knn">—%</div>
+      <div class="acc-bar"><div class="acc-bar-fill" id="bar-knn" style="width:0%"></div></div>
+    </div>
+    <div class="acc-card">
+      <div class="model-name">Decision Tree</div>
+      <div class="model-acc" id="acc-dt">—%</div>
+      <div class="acc-bar"><div class="acc-bar-fill" id="bar-dt" style="width:0%"></div></div>
+    </div>
+    <div class="acc-card">
+      <div class="model-name">Random Forest</div>
+      <div class="model-acc" id="acc-rf">—%</div>
+      <div class="acc-bar"><div class="acc-bar-fill" id="bar-rf" style="width:0%"></div></div>
+    </div>
+    <div class="acc-card main">
+      <div class="model-name">XGBoost</div>
+      <div class="model-acc" id="acc-xgb">—%</div>
+      <div class="star-badge">⭐ Main Model</div>
+      <div class="acc-bar"><div class="acc-bar-fill" id="bar-xgb" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- MAIN PREDICTION CARD -->
+  <div class="main-card">
+
+    <!-- Model selector -->
+    <div class="section-title"><span class="icon">🤖</span> Choose Prediction Model</div>
+    <div class="model-selector">
+      <button class="model-btn active" data-model="xgboost">⭐ XGBoost (Main)</button>
+      <button class="model-btn" data-model="random_forest">🌲 Random Forest</button>
+      <button class="model-btn" data-model="decision_tree">🌳 Decision Tree</button>
+      <button class="model-btn" data-model="knn">🔵 KNN</button>
+    </div>
+
+    <!-- Symptom search -->
+    <div class="section-title"><span class="icon">🔬</span> Select Your Symptoms</div>
+    <div class="search-wrapper">
+      <span class="search-icon">🔍</span>
+      <input id="symptomSearch" type="text" placeholder="Search symptoms e.g. fever, cough, headache..."/>
+    </div>
+    <div class="symptom-grid-wrapper">
+      <div class="symptom-grid" id="symptomGrid"></div>
+    </div>
+
+    <!-- Selected tags -->
+    <div class="selected-tags" id="selectedTags"></div>
+    <div class="selected-count" id="selectedCount">0 symptoms selected</div>
+
+    <!-- Predict button -->
+    <button class="predict-btn" id="predictBtn" onclick="runPrediction()">
+      🏥 Predict Disease
+    </button>
+
+    <!-- Results -->
+    <div id="results"></div>
+  </div>
+</div>
+
+<div class="disclaimer">
+  ⚠️ This tool is for <strong>educational purposes only</strong>. Always consult a qualified healthcare professional for medical advice.<br/>
+  Built with XGBoost · Random Forest · Decision Tree · KNN | Dataset: 246,945 records · 773 diseases · 377 symptoms
+</div>
+
+<script>
+  // ─── DATA FROM FLASK ───
+  const ALL_SYMPTOMS = {{ symptoms | tojson }};
+  const MODEL_ACCURACIES = {{ accuracies | tojson }};
+
+  // ─── STATE ───
+  let selectedSymptoms = new Set();
+  let selectedModel = 'xgboost';
+
+  // ─── INIT ───
+  document.addEventListener('DOMContentLoaded', () => {
+    renderAccuracies();
+    renderSymptoms(ALL_SYMPTOMS);
+    setupModelBtns();
+    setupSearch();
+  });
+
+  function renderAccuracies() {
+    const map = {
+      knn: ['acc-knn', 'bar-knn'],
+      decision_tree: ['acc-dt', 'bar-dt'],
+      random_forest: ['acc-rf', 'bar-rf'],
+      xgboost: ['acc-xgb', 'bar-xgb']
+    };
+    setTimeout(() => {
+      for (const [key, [accId, barId]] of Object.entries(map)) {
+        const val = MODEL_ACCURACIES[key] || 0;
+        document.getElementById(accId).textContent = val + '%';
+        document.getElementById(barId).style.width = val + '%';
+      }
+    }, 300);
+  }
+
+  function renderSymptoms(symptoms) {
+    const grid = document.getElementById('symptomGrid');
+    grid.innerHTML = '';
+    symptoms.forEach(sym => {
+      const div = document.createElement('div');
+      div.className = 'symptom-chip' + (selectedSymptoms.has(sym) ? ' selected' : '');
+      div.dataset.symptom = sym;
+      div.innerHTML = `<span class="chip-dot"></span>${capitalize(sym)}`;
+      div.addEventListener('click', () => toggleSymptom(sym, div));
+      grid.appendChild(div);
+    });
+  }
+
+  function setupModelBtns() {
+    document.querySelectorAll('.model-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedModel = btn.dataset.model;
+      });
+    });
+  }
+
+  function setupSearch() {
+    document.getElementById('symptomSearch').addEventListener('input', function() {
+      const q = this.value.toLowerCase().trim();
+      document.querySelectorAll('.symptom-chip').forEach(chip => {
+        const sym = chip.dataset.symptom;
+        chip.classList.toggle('hidden', q && !sym.includes(q));
+      });
+    });
+  }
+
+  function toggleSymptom(sym, chipEl) {
+    if (selectedSymptoms.has(sym)) {
+      selectedSymptoms.delete(sym);
+      chipEl.classList.remove('selected');
+    } else {
+      selectedSymptoms.add(sym);
+      chipEl.classList.add('selected');
+    }
+    updateTags();
+  }
+
+  function updateTags() {
+    const container = document.getElementById('selectedTags');
+    container.innerHTML = '';
+    selectedSymptoms.forEach(sym => {
+      const tag = document.createElement('div');
+      tag.className = 'tag';
+      tag.innerHTML = `${capitalize(sym)} <span class="remove" onclick="removeSymptom('${sym}')">✕</span>`;
+      container.appendChild(tag);
+    });
+    const count = selectedSymptoms.size;
+    document.getElementById('selectedCount').textContent = `${count} symptom${count !== 1 ? 's' : ''} selected`;
+  }
+
+  function removeSymptom(sym) {
+    selectedSymptoms.delete(sym);
+    const chip = document.querySelector(`.symptom-chip[data-symptom="${sym}"]`);
+    if (chip) chip.classList.remove('selected');
+    updateTags();
+  }
+
+  async function runPrediction() {
+    if (selectedSymptoms.size === 0) {
+      showError('Please select at least one symptom before predicting.');
+      return;
+    }
+
+    const btn = document.getElementById('predictBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Analyzing...';
+    document.getElementById('results').innerHTML = '';
+
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          symptoms: Array.from(selectedSymptoms),
+          model: selectedModel
+        })
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        showError(data.error);
+      } else {
+        showResults(data);
+      }
+    } catch (err) {
+      showError('Server error. Make sure the Flask backend is running.');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '🏥 Predict Disease';
+    }
+  }
+
+  function showResults(data) {
+    const { predictions, risk_level, risk_emoji, advice, matched_symptoms } = data;
+    const riskLabels = { HIGH: 'High Risk', MEDIUM: 'Medium Risk', LOW: 'Low Risk' };
+
+    const conditionsHTML = predictions.map((p, i) => `
+      <div class="condition-row">
+        <div class="condition-rank">#${i + 1}</div>
+        <div class="condition-name">${p.disease}</div>
+        <div class="condition-bar-wrap">
+          <div class="condition-bar" style="width: ${Math.min(p.confidence, 100)}%"></div>
+        </div>
+        <div class="condition-pct">${p.confidence}%</div>
+      </div>
+    `).join('');
+
+    const pillsHTML = matched_symptoms.map(s => `<span class="matched-pill">${capitalize(s)}</span>`).join('');
+
+    document.getElementById('results').innerHTML = `
+      <div class="result-card">
+        <div class="risk-badge ${risk_level}">${risk_emoji} Risk Level: ${riskLabels[risk_level]}</div>
+        <div class="conditions-title">🏥 Top 3 Possible Conditions</div>
+        ${conditionsHTML}
+        <div class="advice-box ${risk_level}">${advice}</div>
+        <div class="conditions-title" style="margin-top:18px">🔬 Matched Symptoms (${matched_symptoms.length})</div>
+        <div class="matched-pills">${pillsHTML}</div>
+      </div>
+    `;
+
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function showError(msg) {
+    document.getElementById('results').innerHTML = `<div class="error-box">⚠️ ${msg}</div>`;
+  }
+
+  function capitalize(str) {
+    return str.replace(/\b\w/g, c => c.toUpperCase());
+  }
+</script>
+</body>
+</html>
